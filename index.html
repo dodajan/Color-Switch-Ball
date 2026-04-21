@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Color Switch Ball Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background:#080810;
+            display:flex; align-items:center; justify-content:center;
+            height:100vh; overflow:hidden;
+            font-family:'Nunito',sans-serif;
+            touch-action:none;
+        }
+        #game-container { position:relative; overflow:hidden; box-shadow: 0 0 50px rgba(0,0,0,0.5); }
+        #gameCanvas { display:block; }
+
+        .screen {
+            position:absolute; inset:0;
+            display:flex; flex-direction:column;
+            align-items:center; justify-content:center;
+            z-index:20;
+            text-align: center;
+        }
+        .screen.hidden { display:none; }
+
+        /* Background Stars */
+        .stars { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+        .star {
+            position:absolute; border-radius:50%;
+            animation:twinkle var(--d) ease-in-out infinite var(--delay);
+        }
+        @keyframes twinkle {
+            0%,100%{ opacity:.1; transform:scale(1); }
+            50%    { opacity:.8;  transform:scale(1.4); }
+        }
+
+        /* START SCREEN */
+        #start-screen { background:linear-gradient(160deg,#090914 0%,#0c0c1e 100%); }
+
+        .logo-line1 {
+            font-family:'Fredoka One',cursive;
+            font-size:clamp(46px,12vw,70px);
+            letter-spacing:5px; line-height:1;
+            background:linear-gradient(90deg,#FF3D6B,#FFD93D,#6BCB77,#4D96FF,#FF3D6B);
+            background-size:300% 100%;
+            -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+            animation:logoFlow 3s linear infinite;
+        }
+        @keyframes logoFlow{ 0%{background-position:0% 0%} 100%{background-position:300% 0%} }
+
+        .logo-line2 {
+            font-family:'Fredoka One',cursive;
+            font-size:clamp(26px,7vw,42px);
+            letter-spacing:7px; color:rgba(255,255,255,.9); line-height:1.1;
+        }
+        .logo-sub {
+            font-size:11px; letter-spacing:5px;
+            color:rgba(255,255,255,.3); text-transform:uppercase;
+            margin:10px 0 25px;
+        }
+
+        .ring-svg { display:block; margin:0 auto 25px; animation:spinSVG 4s linear infinite; }
+        @keyframes spinSVG{ to{transform:rotate(360deg)} }
+
+        .how-grid {
+            display:grid; grid-template-columns:1fr 1fr;
+            gap:10px; width:280px; margin-bottom:25px;
+        }
+        .how-card {
+            background:rgba(255,255,255,.05);
+            border:1px solid rgba(255,255,255,.1);
+            border-radius:15px; padding:12px 8px;
+        }
+        .how-card-icon { font-size:22px; margin-bottom:4px; }
+        .how-card-text { font-size:9px; color:rgba(255,255,255,.5); font-weight:700; letter-spacing:.5px; }
+
+        .play-btn {
+            background:linear-gradient(135deg,#FF3D6B,#FF8C42);
+            border:none; color:#fff;
+            font-family:'Fredoka One',cursive; font-size:24px;
+            letter-spacing:4px; padding:16px 60px; border-radius:100px;
+            cursor:pointer;
+            animation:btnPulse 1.8s ease-in-out infinite;
+            transition:transform .1s;
+        }
+        .play-btn:active { transform:scale(.92); }
+        @keyframes btnPulse {
+            0%,100%{ box-shadow:0 6px 30px rgba(255,61,107,.4); }
+            50%    { box-shadow:0 6px 50px rgba(255,61,107,.7); }
+        }
+
+        .mute-btn {
+            position:absolute; top:15px; right:15px;
+            background:rgba(255,255,255,.08);
+            border:1px solid rgba(255,255,255,.1);
+            color:#fff; font-size:18px;
+            width:40px; height:40px; border-radius:50%;
+            cursor:pointer; display:flex; align-items:center; justify-content:center;
+            z-index:30;
+        }
+
+        /* GAME OVER */
+        #gameover-screen { background:rgba(8,8,16,.95); backdrop-filter:blur(10px); }
+        .go-anim { animation:goIn .5s cubic-bezier(.34,1.56,.64,1) backwards; }
+        @keyframes goIn{ from{transform:scale(.5);opacity:0} to{transform:scale(1);opacity:1} }
+
+        .go-title { font-family:'Fredoka One',cursive; font-size:40px; color:#fff; margin-bottom:20px; }
+        .score-display {
+            font-family:'Fredoka One',cursive; font-size:70px; color:#FFD93D; margin-bottom:5px;
+        }
+        .best-label { color:rgba(255,255,255,.4); font-size:14px; letter-spacing:2px; margin-bottom:30px; }
+        
+        .btn-retry {
+            background:#fff; color:#080810;
+            font-family:'Fredoka One',cursive; font-size:20px;
+            padding:15px 45px; border-radius:100px; border:none; cursor:pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    <button class="mute-btn" id="muteBtn" onclick="toggleMute()">🔊</button>
+
+    <div class="screen" id="start-screen">
+        <div class="stars" id="startStars"></div>
+        <div class="logo-line1">COLOR</div>
+        <div class="logo-line2">SWITCH</div>
+        <div class="logo-sub">TAP TO SURVIVE</div>
+        
+        <svg class="ring-svg" width="80" height="80" viewBox="0 0 80 80">
+            <path d="M40,5 A35,35 0 0,1 75,40" stroke="#FF3D6B" stroke-width="10" fill="none" />
+            <path d="M75,40 A35,35 0 0,1 40,75" stroke="#FFD93D" stroke-width="10" fill="none" />
+            <path d="M40,75 A35,35 0 0,1 5,40"  stroke="#6BCB77" stroke-width="10" fill="none" />
+            <path d="M5,40 A35,35 0 0,1 40,5"   stroke="#4D96FF" stroke-width="10" fill="none" />
+        </svg>
+
+        <div class="how-grid">
+            <div class="how-card"><div class="how-card-icon">👆</div><div class="how-card-text">TAP TO JUMP</div></div>
+            <div class="how-card"><div class="how-card-icon">🎨</div><div class="how-card-text">MATCH COLORS</div></div>
+        </div>
+        
+        <button class="play-btn" onclick="startGame()">PLAY NOW</button>
+    </div>
+
+    <div class="screen hidden" id="gameover-screen">
+        <div class="go-title go-anim">CRASHED!</div>
+        <div class="score-display go-anim" id="goScore">0</div>
+        <div class="best-label go-anim">BEST: <span id="goBest">0</span></div>
+        <button class="btn-retry go-anim" onclick="startGame()">TRY AGAIN</button>
+    </div>
+</div>
+
+<script>
+// --- AUDIO ENGINE ---
+let AC = null, masterGain = null, isMuted = false;
+function ac() {
+    if (!AC) {
+        AC = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = AC.createGain();
+        masterGain.connect(AC.destination);
+    }
+    return AC;
+}
+function toggleMute() {
+    isMuted = !isMuted;
+    if (masterGain) masterGain.gain.value = isMuted ? 0 : 1;
+    document.getElementById('muteBtn').textContent = isMuted ? '🔇' : '🔊';
+}
+function sfx(f, type, dur) {
+    if(isMuted) return;
+    const a = ac(), o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, a.currentTime);
+    g.gain.setValueAtTime(0.2, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+    o.connect(g); g.connect(masterGain);
+    o.start(); o.stop(a.currentTime + dur);
+}
+
+// --- GAME LOGIC ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const COLORS = ['#FF3D6B', '#FFD93D', '#6BCB77', '#4D96FF'];
+
+let ball, obstacles, score, bestScore = localStorage.getItem('best') || 0;
+let gameActive = false;
+
+function resize() {
+    canvas.width = Math.min(window.innerWidth, 400);
+    canvas.height = Math.min(window.innerHeight, 700);
+}
+window.onresize = resize; resize();
+
+function startGame() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    
+    score = 0;
+    gameActive = true;
+    ball = { x: canvas.width * 0.3, y: canvas.height / 2, r: 12, v: 0, colorIdx: 0 };
+    obstacles = [createObstacle(canvas.width + 100)];
+    
+    sfx(440, 'sine', 0.2);
+    requestAnimationFrame(update);
+}
+
+function createObstacle(x) {
+    return {
+        x, 
+        y: canvas.height / 2,
+        rot: 0,
+        speed: 0.03 + (score * 0.002),
+        size: 60 + Math.random() * 20
+    };
+}
+
+function update() {
+    if (!gameActive) return;
+
+    // Gravity
+    ball.v += 0.25;
+    ball.y += ball.v;
+
+    // Bounds
+    if (ball.y > canvas.height || ball.y < 0) endGame();
+
+    // Obstacles
+    obstacles.forEach((obs, i) => {
+        obs.x -= 3 + (score * 0.1);
+        obs.rot += obs.speed;
+
+        // Collision Check
+        let dx = ball.x - obs.x;
+        let dy = ball.y - obs.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+        
+        if (dist < obs.size + ball.r && dist > obs.size - 20) {
+            let angle = Math.atan2(dy, dx) - obs.rot;
+            let normalizedAngle = ((angle % (Math.PI * 2)) + (Math.PI * 2)) % (Math.PI * 2);
+            let section = Math.floor(normalizedAngle / (Math.PI / 2));
+            
+            if (section !== ball.colorIdx) endGame();
+        }
+
+        // Scoring
+        if (!obs.passed && ball.x > obs.x) {
+            obs.passed = true;
+            score++;
+            sfx(600 + (score * 20), 'triangle', 0.1);
+            obstacles.push(createObstacle(canvas.width + 200));
+        }
+    });
+
+    obstacles = obstacles.filter(o => o.x > -100);
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+function draw() {
+    ctx.fillStyle = '#080810';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw Obstacles
+    obstacles.forEach(obs => {
+        ctx.save();
+        ctx.translate(obs.x, obs.y);
+        ctx.rotate(obs.rot);
+        for (let i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.strokeStyle = COLORS[i];
+            ctx.lineWidth = 12;
+            ctx.arc(0, 0, obs.size, i * (Math.PI / 2), (i + 1) * (Math.PI / 2));
+            ctx.stroke();
+        }
+        ctx.restore();
+    });
+
+    // Draw Ball
+    ctx.beginPath();
+    ctx.fillStyle = COLORS[ball.colorIdx];
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = COLORS[ball.colorIdx];
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Draw Score
+    ctx.fillStyle = '#fff';
+    ctx.font = '900 40px Nunito';
+    ctx.textAlign = 'center';
+    ctx.fillText(score, canvas.width / 2, 60);
+}
+
+function endGame() {
+    gameActive = false;
+    sfx(150, 'sawtooth', 0.4);
+    if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('best', bestScore);
+    }
+    document.getElementById('goScore').textContent = score;
+    document.getElementById('goBest').textContent = bestScore;
+    document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+// Input
+window.addEventListener('touchstart', (e) => {
+    if (gameActive) {
+        ball.v = -6;
+        ball.colorIdx = (ball.colorIdx + 1) % 4;
+        sfx(800, 'sine', 0.05);
+    }
+});
+window.addEventListener('mousedown', (e) => {
+    if (gameActive) {
+        ball.v = -6;
+        ball.colorIdx = (ball.colorIdx + 1) % 4;
+        sfx(800, 'sine', 0.05);
+    }
+});
+
+// Background Stars
+const stars = document.getElementById('startStars');
+for(let i=0; i<40; i++) {
+    let s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random()*100+'%';
+    s.style.top = Math.random()*100+'%';
+    s.style.width = s.style.height = (1+Math.random()*2)+'px';
+    s.style.background = '#fff';
+    s.style.setProperty('--d', (2+Math.random()*3)+'s');
+    s.style.setProperty('--delay', Math.random()+'s');
+    stars.appendChild(s);
+}
+</script>
+</body>
+</html>
